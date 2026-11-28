@@ -321,10 +321,17 @@ export function ModalHost({ kind, rec, data, me, unlocked, close, reload, go, se
     const nameOf = (who: string) => data.members.find((m: any) => m.id === who)?.nickName || who || '—'
     const days: any[] = []
     for (let i = 0; i < 30; i++) { const d = new Date(); d.setDate(d.getDate() - i); const z = (n: number) => String(n).padStart(2, '0'); const k = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; days.push({ k, who: recs.filter((r: any) => r.day === k).map((r: any) => r.who) }) }
+    const backfill = () => {
+      const d = new Date(); d.setDate(d.getDate() - 1)
+      const z = (n: number) => String(n).padStart(2, '0')
+      const day = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`
+      if (recs.some((r: any) => r.day === day && (r.who === me?.id || r.who === me?.nickName || r.who === me?.username))) { showToast('昨天已经打过卡了'); return }
+      save(() => pb.collection('ckrecords').create({ plan: rec.id, who: me?.id || me?.nickName || me?.username, day }))
+    }
     body = <>
       <div className="dropzone-note">{rec.emoji} {rec.name} · 最近 30 天</div>
       <div className="result-list">{days.map((x) => <div className="result-btn" key={x.k} style={{ cursor: 'default' }}><span className="grow"><b>{x.k}{x.k === today() ? ' · 今天' : ''}</b></span>{x.who.length ? <Tag>{x.who.map(nameOf).join(' / ')}</Tag> : <span className="mut">—</span>}</div>)}</div>
-      <div className="sheet-actions"><Button danger block onClick={() => del('checkins', rec.id, '打卡计划（记录一起删）')}>删除计划</Button></div>
+      <div className="sheet-actions"><Button ghost loading={busy} onClick={backfill}>补昨天</Button><Button danger onClick={() => del('checkins', rec.id, '打卡计划（记录一起删）')}>删除计划</Button></div>
     </>
   } else if (kind === 'msg-del') {
     body = <><p className="pa-empty">{rec.text}</p><div className="sheet-actions"><Button danger block loading={busy} onClick={() => del('messages', rec.id, '祝福')}>删 除</Button></div></>

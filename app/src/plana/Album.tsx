@@ -8,7 +8,6 @@ import { Avatar, Button, Card, Empty } from './ui'
 export function AlbumPage({ data, reload, go, setModal, openPhoto }: any) {
   const [view, setView] = useState<'feed' | 'grid'>('feed')
   const albums = data.albums || []
-  const total = albums.reduce((n: number, a: any) => n + (a.photos || []).length, 0)
   const like = async (a: any) => {
     try { await pb.collection('albums').update(a.id, { 'likes+': 1 }); await reload() } catch (e) { quiet(e) }
   }
@@ -26,7 +25,6 @@ export function AlbumPage({ data, reload, go, setModal, openPhoto }: any) {
       <div className="album-tabs" role="tablist" aria-label="相册视图">
         <button type="button" className={'album-tab' + (view === 'feed' ? ' is-active' : '')} role="tab" aria-selected={view === 'feed'} onClick={() => setView('feed')}>动态</button>
         <button type="button" className={'album-tab' + (view === 'grid' ? ' is-active' : '')} role="tab" aria-selected={view === 'grid'} onClick={() => setView('grid')}>相册</button>
-        <span className="mut" style={{ marginLeft: 'auto', alignSelf: 'center' }}>{albums.length} 个瞬间 · {total} 张</span>
       </div>
       {view === 'feed' && <div className="album-view stagger">
         {albums.map((a: any, i: number) => (
@@ -47,8 +45,7 @@ export function AlbumPage({ data, reload, go, setModal, openPhoto }: any) {
             </div> : <Empty>这本还空着，点开传第一张。</Empty>}
             <div className="post-foot">
               <button type="button" className="like-btn" onClick={() => like(a)}><Icon name="heart" size={15} /><span>{a.likes || 0}</span></button>
-              <button type="button" className="text-btn" onClick={() => open(a)}><Icon name="image" size={14} /> {(a.photos || []).length} 张</button>
-              <span className="mut" style={{ marginLeft: 'auto' }}><Icon name="info" size={13} /> {a.views || 0} 次浏览</span>
+              <button type="button" className="text-btn" onClick={() => open(a)}>查看全部 {(a.photos || []).length} 张</button>
             </div>
           </Card>
         ))}
@@ -59,7 +56,7 @@ export function AlbumPage({ data, reload, go, setModal, openPhoto }: any) {
           {albums.map((a: any, i: number) => (
             <button type="button" className="album-card" key={a.id} style={{ '--i': i } as any} onClick={() => open(a)}>
               <span className="album-cover">{a.cover || a.photos?.[0] ? <img src={pb.files.getURL(a, a.cover || a.photos[0], { thumb: '600x600' })} alt="" loading="lazy" /> : <Icon name="image" size={28} />}</span>
-              <span className="album-body"><b>{a.name}</b><small>{(a.photos || []).length} 张 · {fmtDT(a.created).slice(5, 10)}</small></span>
+              <span className="album-body"><b>{a.name}</b><small>{(a.photos || []).length} 张 · {fmtDT(a.created).slice(0, 7).replace('-', '.')}</small></span>
             </button>
           ))}
           {!albums.length && <Empty>还没有相册。</Empty>}
@@ -105,22 +102,16 @@ export function AlbumDetailPage({ id, data, reload, edit, openPhoto }: any) {
   }
   return (
     <>
-      <Card className="photo-post album-detail">
-        <div className="post-head">
-          <Avatar rec={album.expand?.member} size={34} fallback="image" />
-          <span className="post-meta"><b>{album.expand?.member?.nickName || '岛民'}</b><small>{fmtDT(album.created)}</small></span>
-          <span className="pill">{ps.length} 张</span>
-        </div>
-        <h2 className="post-title">{album.name}</h2>
-        {!!album.note && <p className="post-note">{album.note}</p>}
-        <div className="post-foot" style={{ marginTop: 2 }}>
-          <span className="mut"><Icon name="info" size={13} /> {album.views || 0}</span>
-          <span className="mut"><Icon name="heart" size={13} /> {album.likes || 0}</span>
-          <label className="btn sm ghost" style={{ marginLeft: 'auto' }}><Icon name="plus" size={14} /> {busy ? '上传中…' : '加照片'}<input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { const fs = [...(e.target.files || [])]; e.currentTarget.value = ''; addMore(fs) }} /></label>
+      <div className="album-detail-head">
+        <h2>{album.name}</h2>
+        <p className="album-detail-meta">{ps.length} 张 · {fmtDT(album.created).slice(0, 7).replace('-', '.')} · {album.expand?.member?.nickName || '岛民'}</p>
+        {!!album.note && <p className="album-detail-note">{album.note}</p>}
+        <div className="screen-actions" style={{ marginTop: 10, justifyContent: 'flex-end' }}>
+          <label className="btn sm ghost"><Icon name="plus" size={14} /> {busy ? '上传中…' : '加照片'}<input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { const fs = [...(e.target.files || [])]; e.currentTarget.value = ''; addMore(fs) }} /></label>
           <button type="button" className="btn sm ghost" onClick={() => edit('album-edit', album)}><Icon name="write" size={14} /> 编辑 / 删除</button>
         </div>
-      </Card>
-      <div className="photo-grid">
+      </div>
+      <div className="photo-grid album-detail-grid">
         {ps.map((f, i) => (
           <button type="button" className="photo-tile" key={f} onClick={() => openPhoto(items, i)}>
             <img src={pb.files.getURL(album, f, { thumb: '600x600' })} alt="" loading="lazy" />
@@ -129,6 +120,7 @@ export function AlbumDetailPage({ id, data, reload, edit, openPhoto }: any) {
         ))}
         {!ps.length && <Empty>这本还空着，点上方「加照片」。</Empty>}
       </div>
+      <p className="album-note"><Icon name="image" size={13} /> 点击照片全屏查看，可左右滑动或按方向键切换。</p>
     </>
   )
 }
