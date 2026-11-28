@@ -1,7 +1,7 @@
 // 情侣飞行棋：S 型 24 格 · 任务格/奖励格/陷阱格 · 40 条原创任务库（净室自写）
 // 联机走 PocketBase fly/flyr（房号底座同五子棋），另有同屏热座模式
 import { useEffect, useRef, useState } from 'react'
-import { Card, Button, Tag } from 'animal-island-ui'
+import { Card, Button, Tag } from './plana/ui'
 import { motion } from 'motion/react'
 import { tapSmall } from './motion'
 import { Ic } from './Icons'

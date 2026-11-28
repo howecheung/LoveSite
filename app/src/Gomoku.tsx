@@ -1,7 +1,7 @@
 // 五子棋：大厅（单棋室+房号）、联机对局（带色棋谱、悔棋退一手、续战）、同屏离线模式
 // 与主站解耦：数据走 PocketBase gmk/gmkr 集合，实时靠 SDK subscribe + 心跳 bSeen/wSeen
 import { useEffect, useRef, useState } from 'react'
-import { Card, Title, Button, Tag } from 'animal-island-ui'
+import { Card, Title, Button, Tag } from './plana/ui'
 import { motion } from 'motion/react'
 import { tapSmall } from './motion'
 import { Ic } from './Icons'

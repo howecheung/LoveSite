@@ -1,6 +1,5 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import 'animal-island-ui/style'
 import './emoji.css'
 import App from './App'
 
@@ -17,7 +16,7 @@ function tip(msg: string) {
   clearTimeout(tipTimer)
   const d = document.createElement('div')
   d.textContent = msg
-  d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c2456e;color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer'
+  d.style.cssText = 'position:fixed;left:50%;top:calc(68px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9999;background:#c2456e;color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer'
   d.onclick = () => location.reload()
   document.body.appendChild(d)
   tipEl = d

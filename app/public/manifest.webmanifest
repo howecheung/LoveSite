@@ -1,12 +1,12 @@
 {
- "name": "情侣小站",
- "short_name": "小站",
- "description": "我们自己的动森风情侣记录站，数据在自己 NAS",
+ "name": "LoveSite · 我们的小岛",
+ "short_name": "LoveSite",
+ "description": "两个人的自托管记录站：日记、相册、纪念日与联机小游戏",
  "start_url": "/",
  "scope": "/",
  "display": "standalone",
- "background_color": "#ffe8ef",
- "theme_color": "#c2456e",
+ "background_color": "#8cc6a0",
+ "theme_color": "#8cc6a0",
  "lang": "zh-CN",
  "icons": [
   {

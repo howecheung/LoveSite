@@ -75,6 +75,12 @@ await T('写 siteName + tiles', async () => {
   if (sid) await S.update(sid, body, A); else { const r = await S.create(body, A); sid = r.id }
 })
 await T('tiles 顺序读回一致', async () => { const r = await S.get(sid, A); const ks = (r.tiles || []).map((x) => x.k).join(','); if (ks !== 'diary,album,wishes') throw new Error('读回 ' + ks) })
+const origHome = orig?.homeLayout ?? null
+await T('homeLayout 可读写', async () => {
+  await S.update(sid, { homeLayout: { today: { order: ['checkin', 'photos'], hidden: ['photos'] } } }, A)
+  const r = await S.get(sid, A)
+  if (!r.homeLayout?.today || r.homeLayout.today.hidden?.[0] !== 'photos') throw new Error('读回 ' + JSON.stringify(r.homeLayout))
+})
 await T('lockSalt / lockHash 可写', async () => {
   const before = { lockSalt: orig?.lockSalt || '', lockHash: orig?.lockHash || '', lockOn: !!orig?.lockOn }
   try {
@@ -195,7 +201,7 @@ await T('清理测试数据', async () => {
   for (const [c, id] of [['diaries', did], ['albums', aid], ['wishes', wid], ['moments', mid], ['checkins', kid], ['messages', msgid], ['bkcfg', bkid]]) if (id) await col(c).del(id, fresh).catch(() => {})
   if (rid) await col('ckrecords').del(rid, fresh).catch(() => {})
   if (cid) await col('comments').del(cid, fresh).catch(() => {})
-  if (orig) await S.update(sid, { siteName: orig.siteName || '', tiles: orig.tiles || [], lockSalt: orig.lockSalt || '', lockHash: orig.lockHash || '', lockOn: !!orig.lockOn }, fresh)
+  if (orig) await S.update(sid, { siteName: orig.siteName || '', tiles: orig.tiles || [], homeLayout: origHome, lockSalt: orig.lockSalt || '', lockHash: orig.lockHash || '', lockOn: !!orig.lockOn }, fresh)
   else await S.del(sid, fresh).catch(() => {})
 })
 
