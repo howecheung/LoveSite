@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import AMapLoader from '@amap/amap-jsapi-loader'
-import { Card, Button, Tag } from 'animal-island-ui'
+import { Card, Button, Tag } from './plana/ui'
 import { pb } from './core'
 import { Ic } from './Icons'
 

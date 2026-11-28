@@ -1,7 +1,7 @@
 // 四子棋：7×6 重力落子 · 复用五子棋那套联机底座（房号/心跳/悔棋提案/终局特效/战绩）
 // 数据走 PocketBase c4/c4r 集合（与 gmk 同构），逻辑净室自写
 import { useEffect, useRef, useState } from 'react'
-import { Card, Button, Tag } from 'animal-island-ui'
+import { Card, Button, Tag } from './plana/ui'
 import { motion } from 'motion/react'
 import { tapSmall } from './motion'
 import { Ic } from './Icons'
