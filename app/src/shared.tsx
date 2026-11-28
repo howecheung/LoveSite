@@ -14,6 +14,17 @@ const fmtDT = (iso: string) => {
   const d = new Date(iso); const z = (x: number) => String(x).padStart(2, '0')
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`
 }
+const timeAgo = (iso: string) => {
+  const t = new Date(iso).getTime()
+  if (!Number.isFinite(t)) return fmtDT(iso)
+  const diff = Date.now() - t
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return `${Math.max(1, Math.floor(diff / 60000))} 分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`
+  if (diff < 172800000) return '昨天'
+  if (diff < 604800000) return `${Math.floor(diff / 86400000)} 天前`
+  return fmtDT(iso).slice(0, 10)
+}
 const today = () => {
   const d = new Date(), z = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`
@@ -123,4 +134,4 @@ function Clock({ start }: any) {
   return <>{q.h}小时{q.m}分{q.s}秒</>
 }
 
-export { exifLine, lmdText, MOODS, MOOD_CN, MOOD_IC, MOOD_TAG, dayStr, fmtDT, today, daysSince, nextOccur, sinceParts, compressImg, CountNum, Clock, buildNotices }
+export { exifLine, lmdText, MOODS, MOOD_CN, MOOD_IC, MOOD_TAG, dayStr, fmtDT, timeAgo, today, daysSince, nextOccur, sinceParts, compressImg, CountNum, Clock, buildNotices }

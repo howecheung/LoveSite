@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Avatar, Progress } from './ui'
 import { Icon } from './PlanAIcon'
-import { checkinStreak, checkinToday, homeStats, momentLabel, upcomingMoments, visibleDiaries } from './selectors'
-import { fmtDT } from '../shared'
+import { checkinStreak, checkinToday, homeStats, mine, upcomingMoments, visibleDiaries } from './selectors'
+import { APP_VER, daysSince } from '../shared'
 
 export const MAIN_ROUTES = ['home', 'diary', 'album', 'more']
 
@@ -36,13 +36,13 @@ export const SCREEN_META: Record<string, { kicker: string; title: string }> = {
 export const NAV_GROUPS = [
   { label: '小岛', items: [
     { k: 'home', t: '首页', ic: 'home' },
-    { k: 'diary', t: '日常', ic: 'book' },
-    { k: 'album', t: '相册', ic: 'image' },
-    { k: 'footprint', t: '足迹', ic: 'map' },
+    { k: 'diary', t: '恋爱日常', ic: 'book' },
+    { k: 'album', t: '时光相册', ic: 'image' },
+    { k: 'footprint', t: '足迹地图', ic: 'map' },
   ] },
   { label: '我们', items: [
-    { k: 'promise', t: '清单', ic: 'list' },
-    { k: 'checkin', t: '打卡', ic: 'check-circle' },
+    { k: 'promise', t: '爱情清单', ic: 'list' },
+    { k: 'checkin', t: '打卡计划', ic: 'check-circle' },
     { k: 'more', t: '更多', ic: 'more' },
   ] },
 ]
@@ -54,7 +54,10 @@ export function Sidebar({ route, go, setting, me }: any) {
   const active = activeKey(route)
   return (
     <aside className="sidebar" aria-label="主导航">
-      <div className="brand"><Icon name="leaf-heart" size={18} /> LoveSite</div>
+      <div className="brand">
+        <span className="brand-mark" aria-hidden="true"><Icon name="leaf-heart" size={18} /></span>
+        <div><b>LoveSite</b></div>
+      </div>
       {NAV_GROUPS.map((g) => (
         <div className="nav-group" key={g.label}>
           <div className="nav-label">{g.label}</div>
@@ -68,7 +71,7 @@ export function Sidebar({ route, go, setting, me }: any) {
       <div className="sidebar-foot">
         <button type="button" className="sidebar-user" onClick={() => go('more')}>
           <Avatar rec={me} size={34} fallback="heart" />
-          <span className="grow"><b>{me?.nickName || me?.username || '我'}</b><small>{setting?.names || '我们的小岛'}</small></span>
+          <span className="grow"><b>{me?.nickName || me?.username || '我'}</b><small>{setting?.startDate ? `在一起第 ${daysSince(setting.startDate).toLocaleString('zh-CN')} 天` : '我们的小岛'}</small></span>
           <Icon name="chevron" size={14} />
         </button>
       </div>
@@ -76,7 +79,7 @@ export function Sidebar({ route, go, setting, me }: any) {
   )
 }
 
-export function TopBar({ title, kicker, canBack, onBack, onSearch, onFootprint, onNotices, noticeN, night, onNight }: any) {
+export function TopBar({ title, kicker, canBack, onBack, onSearch, onFootprint, onNotices, noticeN }: any) {
   return (
     <header className="topbar">
       {canBack && <button type="button" className="icon-btn topbar-back" aria-label="返回" onClick={onBack}><Icon name="arrow-left" size={19} /></button>}
@@ -90,87 +93,236 @@ export function TopBar({ title, kicker, canBack, onBack, onSearch, onFootprint, 
         <button type="button" className="icon-btn" aria-label="提醒" onClick={onNotices}>
           <Icon name="bell" size={19} />{noticeN > 0 && <i className="dot" />}
         </button>
-        <button type="button" className="icon-btn" aria-label="切换深浅色" onClick={onNight}><Icon name={night ? 'heart-fill' : 'heart'} size={18} /></button>
       </div>
     </header>
   )
 }
 
 function RailEvent({ m, n, onClick }: any) {
+  const when = new Date()
+  when.setDate(when.getDate() + n)
+  const extra = m.note || (m.yearly ? '每年' : '')
   return (
     <button type="button" className="rail-event" onClick={onClick}>
-      <span className="event-date"><b>{n === 0 ? '今天' : n}</b><small>{n === 0 ? '' : '天'}</small></span>
-      <span className="grow"><b>{m.name}</b><small>{momentLabel(m)}{m.yearly ? ' · 每年' : ''}</small></span>
+      <span className="event-date"><b>{when.getDate()}</b><small>{when.getMonth() + 1}月</small></span>
+      <span className="grow"><b>{m.name}</b><small>{n === 0 ? '就是今天' : `还有 ${n} 天`}{extra ? ` · ${extra}` : ''}</small></span>
     </button>
   )
 }
 
-export function Rail({ route, data, me, unlocked, go, onProfile }: any) {
+const localDay = (value: any) => {
+  const d = new Date(value)
+  const z = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`
+}
+const localMonth = (value: any) => {
+  const d = new Date(value)
+  return `${d.getFullYear()}-${d.getMonth()}`
+}
+
+export function Rail({ route, data, me, unlocked, go, onProfile, openModal }: any) {
   const s = data?.setting || {}
   const stats = homeStats(data, unlocked)
   const check = checkinToday(data, me)
-  const soon = upcomingMoments(data).slice(0, 3)
+  const soon = upcomingMoments(data).slice(0, 2)
   const diaries = visibleDiaries(data, unlocked)
   const photos = stats.photos
-  const uid = activeKey(route)
+  const uid = route === 'design' || route === 'tilemgr' ? 'design' : activeKey(route)
+  const pendingCheckins = check.plans.filter((p: any) => !check.done.some((d: any) => d.id === p.id))
+  const month = localMonth(new Date())
+  const monthDiaries = diaries.filter((d: any) => localMonth(d.created) === month)
+  const happy = monthDiaries.filter((d: any) => d.mood === 'happy').length
+  const miss = monthDiaries.filter((d: any) => d.mood === 'miss').length
+  const privateCount = (data?.diaries || []).filter((d: any) => d.private).length
+  const monthAlbums = (data?.albums || []).filter((a: any) => localMonth(a.created) === month)
+  const monthPhotos = monthAlbums.reduce((n: number, a: any) => n + (a.photos || []).length, 0)
+  const latest = [...(data?.albums || [])].sort((a: any, b: any) => String(b.created).localeCompare(String(a.created)))[0]
+  const uploadAgo = latest ? Math.max(0, Math.floor((Date.now() - new Date(latest.created).getTime()) / 86400000)) : null
+  const wishTotal = stats.wishesTotal
+  const wishPct = wishTotal ? (stats.wishesDone / wishTotal) * 100 : 0
+  const myRecords = (data?.ckrecords || []).filter((r: any) => mine(r.who, me))
+  const week = Array.from({ length: 7 }).map((_, i) => {
+    const d = new Date()
+    d.setDate(d.getDate() - (6 - i))
+    const key = localDay(d)
+    return { label: '日一二三四五六'[d.getDay()], done: myRecords.some((r: any) => r.day === key), today: i === 6 }
+  })
+  const todayMessages = (data?.messages || []).filter((m: any) => localDay(m.created) === localDay(new Date()))
   return (
     <aside className="rail" aria-label="小岛侧栏">
       <button type="button" className="rail-profile" onClick={onProfile}>
         <Avatar rec={me} size={42} fallback="heart" />
-        <div><b>{s.names || `${me?.nickName || '我'} & 小满`}</b><small>在一起第 {stats.days} 天</small></div>
+        <div><b>{s.names || `${me?.nickName || '我'} & 小满`}</b><small>在一起第 {stats.days.toLocaleString('zh-CN')} 天</small></div>
       </button>
 
       {uid === 'home' && <>
         <div className="rail-card">
-          <div className="progress-top"><span className="rail-big">{check.count}<small>/{check.total || 0} 项</small></span><span className="mood"><i className="mood-dot mood-calm" />连续 {checkinStreak(data, me)} 天</span></div>
-          <Progress value={check.pct} />
-          <div className="rail-note">{check.total && check.count >= check.total ? '今天的打卡都完成了。' : check.total ? '今天还没打卡的计划，晚点记得补上。' : '还没有打卡计划。'}</div>
-          <button type="button" className="btn sm ghost block" onClick={() => go('checkin')}>去打卡 <Icon name="chevron" size={13} /></button>
+          <h2>今日打卡</h2>
+          <div className="progress-top"><span className="rail-big">{check.count}<small>/ {check.total || 0} 项</small></span><span className="mood"><i className="mood-dot mood-calm" />连续 {checkinStreak(data, me)} 天</span></div>
+          <Progress value={check.pct} className="progress-spacer" />
+          <div className="rail-note">{!check.total ? '还没有打卡计划。' : pendingCheckins.length ? `${pendingCheckins.slice(0, 2).map((p: any) => p.name).join('、')}还没完成。` : '今天的打卡都完成了。'}</div>
+          <button type="button" className="btn sm block" onClick={() => go('checkin')}>去打卡</button>
         </div>
         <div className="rail-card">
-          <div className="rail-card-head"><h2>临近的日子</h2><button className="text-btn" onClick={() => go('countdown')}>全部</button></div>
+          <h2>接下来的日子</h2>
           {soon.length ? soon.map(({ m, n }: any) => <RailEvent key={m.id} m={m} n={n} onClick={() => go('countdown')} />) : <div className="rail-note">还没有纪念日。</div>}
         </div>
         <div className="rail-card">
-          <div className="rail-card-head"><h2>小岛数字</h2></div>
+          <h2>小岛状态</h2>
           <div className="rail-stats">
+            <div className="rail-stat"><b>{stats.photos}</b><small>张照片</small></div>
             <div className="rail-stat"><b>{stats.diaries}</b><small>篇日常</small></div>
-            <div className="rail-stat"><b>{photos}</b><small>张照片</small></div>
-            <div className="rail-stat"><b>{stats.messages}</b><small>条留言</small></div>
-            <div className="rail-stat"><b>{stats.wishes}</b><small>约定完成</small></div>
+            <div className="rail-stat"><b>{stats.wishesDone}</b><small>个约定</small></div>
+            <div className="rail-stat"><b>{stats.days.toLocaleString('zh-CN')}</b><small>天在一起</small></div>
           </div>
         </div>
       </>}
 
-      {uid === 'diary' && <div className="rail-card">
-        <div className="rail-card-head"><h2>最近写下</h2><button className="text-btn" onClick={() => go('diary')}>查看</button></div>
-        {diaries.slice(0, 3).map((d: any) => <button key={d.id} className="rail-event" onClick={() => go('diary')}><span className="event-date"><Icon name="book" size={16} /></span><span className="grow"><b>{d.title || (d.text || '').slice(0, 12)}</b><small>{fmtDT(d.created)}</small></span></button>)}
-        {!diaries.length && <div className="rail-note">还没有日常，写第一篇吧。</div>}
+      {uid === 'diary' && <>
+        <div className="rail-card">
+          <h2>这个月</h2>
+          <span className="rail-big">{monthDiaries.length}<small>篇日常</small></span>
+          <div className="rail-stats" style={{ marginTop: 10 }}>
+            <span className="rail-stat"><b>{happy}</b><small>开心</small></span>
+            <span className="rail-stat"><b>{miss}</b><small>想念</small></span>
+          </div>
+          <div className="rail-note">把普通的一天写下来，它就不再普通。</div>
+          <button type="button" className="btn sm block" onClick={() => openModal('diary')}>写一篇</button>
+        </div>
+        <div className="rail-card">
+          <h2>私密内容</h2>
+          <div className="rail-note" style={{ margin: 0 }}>{privateCount ? `有 ${privateCount} 条私密日常等你解锁。口令只在本次浏览里有效。` : '还没有私密日常。'}</div>
+        </div>
+      </>}
+
+      {uid === 'album' && <>
+        <div className="rail-card">
+          <h2>相册</h2>
+          <span className="rail-big">{photos}<small>张照片</small></span>
+          <div className="rail-note">本月新增 {monthPhotos} 张{uploadAgo === null ? '。' : `，最近一次上传在 ${uploadAgo} 天前。`}</div>
+          <button type="button" className="btn sm block" onClick={() => openModal('album')}>上传照片</button>
+        </div>
+        <div className="rail-card">
+          <h2>小提示</h2>
+          <div className="rail-note" style={{ margin: 0 }}>列表用缩略图，点开后才是原图。灯箱支持左右键切换。</div>
+        </div>
+      </>}
+
+      {uid === 'footprint' && <>
+        <div className="rail-card">
+          <h2>带定位照片</h2>
+          <span className="rail-big">{photos}<small>张</small></span>
+          <div className="rail-note">照片带 GPS 时会自动落到地图上。</div>
+          <button type="button" className="btn sm block" onClick={() => openModal('album')}>加照片</button>
+        </div>
+        <div className="rail-card">
+          <h2>小提示</h2>
+          <div className="rail-note" style={{ margin: 0 }}>点地图上的照片可以查看详情和拍摄位置。</div>
+        </div>
+      </>}
+
+      {uid === 'promise' && <div className="rail-card">
+        <h2>完成度</h2>
+        <span className="rail-big">{stats.wishesDone}<small>/ {wishTotal} 件</small></span>
+        <Progress value={wishPct} className="progress-spacer" />
+        <div className="rail-note">{wishTotal > stats.wishesDone ? `还有 ${wishTotal - stats.wishesDone} 件想一起做。` : wishTotal ? '想做的事都完成了。' : '还没有约定。'}</div>
+        <button type="button" className="btn sm block" onClick={() => openModal('wish')}>加一个约定</button>
       </div>}
 
-      {uid === 'album' && <div className="rail-card">
-        <div className="rail-card-head"><h2>照片</h2><button className="text-btn" onClick={() => go('album')}>全部</button></div>
-        <div className="rail-stats"><div className="rail-stat"><b>{photos}</b><small>张照片</small></div><div className="rail-stat"><b>{stats.albums}</b><small>本相册</small></div></div>
-        <div className="rail-note">拍下来的日子，会慢慢长成一座岛。</div>
+      {uid === 'checkin' && <div className="rail-card">
+        <h2>连续打卡</h2>
+        <span className="rail-big">{checkinStreak(data, me)}<small>天</small></span>
+        <div className="rail-note">{check.total && check.count >= check.total ? '今天的打卡都完成了。' : '每天一点点，也算数。'}</div>
+        <div className="week" style={{ marginTop: 0 }}>{week.map((d, i) => <span className={'day-cell' + (d.today ? ' is-today' : '')} key={i}><span className={'day-dot' + (d.done ? ' is-done' : '')}>{d.label}</span></span>)}</div>
       </div>}
 
-      {uid === 'footprint' && <div className="rail-card"><div className="rail-card-head"><h2>足迹</h2></div><div className="rail-big">{photos}<small> 个地点线索</small></div><div className="rail-note">带 GPS 的照片会自动落到地图上。</div></div>}
+      {uid === 'countdown' && <>
+        <div className="rail-card">
+          <h2>今年还剩</h2>
+          <span className="rail-big">{(data?.moments || []).length}<small>个日子</small></span>
+          <div className="rail-note">{soon[0] ? `最近的是${soon[0].m.name}，还有 ${soon[0].n} 天。` : '还没有纪念日。'}</div>
+          <button type="button" className="btn sm block" onClick={() => openModal('moment')}>新增纪念日</button>
+        </div>
+        <div className="rail-card">
+          <h2>接下来的日子</h2>
+          {soon.length ? soon.map(({ m, n }: any) => <RailEvent key={m.id} m={m} n={n} onClick={() => go('countdown')} />) : <div className="rail-note">还没有纪念日。</div>}
+        </div>
+      </>}
 
-      {uid === 'promise' && <div className="rail-card"><div className="rail-card-head"><h2>清单进度</h2></div><div className="rail-big">{stats.wishes}<small> 完成</small></div><Progress value={data?.wishes?.length ? (data.wishes.filter((w: any) => w.done).length / data.wishes.length) * 100 : 0} /><div className="rail-note">一件一件，把想做的事变成做过的事。</div></div>}
+      {uid === 'message' && <>
+        <div className="rail-card">
+          <h2>今日留言</h2>
+          <span className="rail-big">{todayMessages.length}<small>条</small></span>
+          <div className="rail-note">{todayMessages.length ? '今天已经有一句留给对方了。' : '今天还没有留言。'}</div>
+          <button type="button" className="btn sm block" onClick={() => openModal('message')}>写一句</button>
+        </div>
+        <div className="rail-card">
+          <h2>小提示</h2>
+          <div className="rail-note" style={{ margin: 0 }}>留言会出现在对方首页的提醒里，重要的话也可以置顶。</div>
+        </div>
+      </>}
 
-      {uid === 'checkin' && <div className="rail-card"><div className="rail-card-head"><h2>今天</h2></div><div className="rail-big">{check.count}<small>/{check.total || 0} 项</small></div><Progress value={check.pct} /><div className="rail-note">连续 {checkinStreak(data, me)} 天。</div></div>}
+      {uid === 'tools' && <>
+        <div className="rail-card">
+          <h2>今天的决定</h2>
+          <div className="rail-note">把菜单交给小岛，摇一摇就有答案。</div>
+          <button type="button" className="btn sm block" onClick={() => go('tools')}>去摇一摇</button>
+        </div>
+        <div className="rail-card">
+          <h2>小提示</h2>
+          <div className="rail-note" style={{ margin: 0 }}>把选项缩小到两三个，决定会更快。</div>
+        </div>
+      </>}
 
-      {uid === 'countdown' && <div className="rail-card"><div className="rail-card-head"><h2>下一个日子</h2></div>{soon.slice(0, 2).map(({ m, n }: any) => <RailEvent key={m.id} m={m} n={n} onClick={() => go('countdown')} />)}{!soon.length && <div className="rail-note">还没有纪念日。</div>}</div>}
+      {uid === 'games' && <>
+        <div className="rail-card">
+          <h2>游戏厅</h2>
+          <span className="rail-big">3<small>款可玩</small></span>
+          <div className="rail-note">五子棋、糖果四子棋、情侣飞行棋，都支持联机和同屏。</div>
+        </div>
+        <div className="rail-card">
+          <h2>联机提示</h2>
+          <div className="rail-note" style={{ margin: 0 }}>输入同一间 4 位房号就能坐在一起，断线后还能续战。</div>
+        </div>
+      </>}
 
-      {uid === 'message' && <div className="rail-card"><div className="rail-card-head"><h2>留言板</h2></div><div className="rail-big">{stats.messages}<small> 条</small></div><div className="rail-note">想说的话，留在这里。</div></div>}
+      {uid === 'about' && <>
+        <div className="rail-card">
+          <h2>站点</h2>
+          <span className="rail-big">{APP_VER}</span>
+          <div className="rail-note">LoveSite 小岛 · 自托管 · 只属于两个人。</div>
+        </div>
+        <div className="rail-card">
+          <h2>数据</h2>
+          <div className="rail-stats">
+            <span className="rail-stat"><b>{stats.days.toLocaleString('zh-CN')}</b><small>天在一起</small></span>
+            <span className="rail-stat"><b>{stats.photos}</b><small>张照片</small></span>
+          </div>
+        </div>
+      </>}
 
-      {uid === 'tools' && <div className="rail-card"><div className="rail-card-head"><h2>今天吃什么</h2></div><div className="rail-note">把菜单交给小岛，摇一摇就有答案。</div><button className="btn sm ghost block" onClick={() => go('tools')}>去摇一摇</button></div>}
+      {uid === 'more' && <>
+        <div className="rail-card">
+          <h2>当前外观</h2>
+          <div className="rail-note">配色和明暗会实时应用到整个小岛。</div>
+          <button type="button" className="btn sm block" onClick={() => openModal('allFeatures')}>查看全部功能</button>
+        </div>
+        <div className="rail-card">
+          <h2>设计预览</h2>
+          <div className="rail-note" style={{ margin: 0 }}>方案 A · 仪表盘<br />页面 220ms · 弹层 280ms<br />动效可关闭或跟随系统。</div>
+        </div>
+      </>}
 
-      {uid === 'games' && <div className="rail-card"><div className="rail-card-head"><h2>游戏厅</h2></div><div className="rail-note">五子棋、四子棋、飞行棋。输赢都记在小岛上。</div><button className="btn sm ghost block" onClick={() => go('games')}>进入游戏厅</button></div>}
-
-      {uid === 'about' && <div className="rail-card"><div className="rail-card-head"><h2>我们</h2></div><div className="rail-note">{s.story || '在「更多 · 关于我们」里写下属于你们的篇章。'}</div><div className="rail-stats" style={{ marginTop: 10 }}><div className="rail-stat"><b>{stats.days}</b><small>天</small></div><div className="rail-stat"><b>{stats.photos}</b><small>张照片</small></div></div></div>}
-
-      {uid === 'more' && <div className="rail-card"><div className="rail-card-head"><h2>当前登录</h2></div><div className="rail-profile" style={{ padding: 0 }}><Avatar rec={me} size={36} /><div><b>{me?.nickName || me?.username || '我'}</b><small>{s.siteName || 'LoveSite'}</small></div></div><button className="btn sm ghost block" onClick={() => go('design')}><Icon name="settings" size={14} /> 小岛设计</button></div>}
+      {uid === 'design' && <>
+        <div className="rail-card">
+          <h2>首页布局</h2>
+          <div className="rail-note" style={{ margin: 0 }}>概览卡片、快捷开始和今日待办都可以单独显示、隐藏和排序。</div>
+        </div>
+        <div className="rail-card">
+          <h2>小提示</h2>
+          <div className="rail-note" style={{ margin: 0 }}>隐藏的快捷入口仍然可以在「全部功能」里找到，不会丢。</div>
+        </div>
+      </>}
 
       <div className="rail-note">慢慢过，好好记。<br />小岛替我们收着。</div>
     </aside>

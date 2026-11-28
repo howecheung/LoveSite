@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { pb, quiet, saveSettings } from '../core'
-import { dayStr, fmtDT, nextOccur, today } from '../shared'
+import { pb, quiet, saveSettings, showToast } from '../core'
+import { APP_VER, dayStr, nextOccur, timeAgo, today } from '../shared'
 import { nextOccurLunar } from '../utils'
 import { Icon } from './PlanAIcon'
-import { Avatar, Button, Card, Empty, Progress, SectionHead, Tag } from './ui'
+import { Avatar, Button, Card, Empty, Progress, SectionHead } from './ui'
 import { checkinRecordFor, checkinStreak, checkinToday, homeStats, mine, momentLabel, upcomingMoments } from './selectors'
 
 export function WishesPage({ data, reload, setModal, edit }: any) {
@@ -54,7 +54,6 @@ export function CheckinPage({ data, reload, me, setModal, edit }: any) {
       await reload()
     } catch (e) { quiet(e) } finally { setBusy('') }
   }
-  const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); const z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}` }
   const days = Array.from({ length: 7 }).map((_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i))
     const z = (n: number) => String(n).padStart(2, '0'); const key = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`
@@ -73,9 +72,7 @@ export function CheckinPage({ data, reload, me, setModal, edit }: any) {
           const rec = checkinRecordFor(data, me, c.id)
           return (
             <div className={'checkin-item' + (rec ? ' is-done' : '')} key={c.id} style={{ '--i': i } as any}>
-              <span className="dot"><Icon name="check-circle" size={16} /></span>
               <span className="checkin-copy"><b>{c.emoji || '📌'} {c.name}</b><small>{rec ? '今天已完成' : '还没完成'}</small></span>
-              {!rec && <button type="button" className="text-btn" onClick={() => mark(c.id, yesterday())}>补昨天</button>}
               <button type="button" className={'check' + (rec ? ' is-done' : '')} disabled={busy === c.id} aria-pressed={!!rec} aria-label={`切换完成：${c.name}`} onClick={() => mark(c.id, today(), !!rec)}>{rec && <Icon name="check" size={15} />}</button>
               <button type="button" className="icon-btn" aria-label="历史" onClick={() => edit('checkin-more', c)}><Icon name="more" size={17} /></button>
             </div>
@@ -145,13 +142,13 @@ export function MessagesPage({ data, setModal, edit, myId }: any) {
   return (
     <>
       <div className="screen-head"><p className="screen-sub">每天一句，留给对方。</p><Button type="primary" size="small" onClick={() => setModal('message')}><Icon name="message" size={14} /> 写留言</Button></div>
-      {featured && <Card className="quote-card"><span className="quote-mark">“</span><p className="quote-text">{featured.text}</p><div className="quote-by"><Avatar rec={featured.expand?.member} size={30} fallback="message" /><span className="diary-meta"><b className="diary-name">{featured.expand?.member?.nickName || 'TA'}</b><span className="diary-time">{fmtDT(featured.created)}</span></span><span className="mood"><i className="mood-dot mood-love" />今日一句</span></div></Card>}
+      {featured && <Card className="quote-card"><span className="quote-mark">“</span><p className="quote-text">{featured.text}</p><div className="quote-by"><Avatar rec={featured.expand?.member} size={30} fallback="message" /><span className="diary-meta"><b className="diary-name">{featured.expand?.member?.nickName || 'TA'}</b><span className="diary-time">{timeAgo(featured.created)}</span></span><span className="mood"><i className="mood-dot mood-love" />今日一句</span></div></Card>}
       <SectionHead title="留言" meta={`${messages.length} 条`} />
       <div className="chips"><button className={'chip' + (filter === 'all' ? ' is-active' : '')} onClick={() => setFilter('all')}>全部</button>{authors.map((a: any) => <button key={a} className={'chip' + (filter === a ? ' is-active' : '')} onClick={() => setFilter(a)}>{a}</button>)}</div>
       <div className="message-list stagger">
         {list.map((m: any, i: number) => (
           <Card className="message-card" key={m.id} style={{ '--i': i } as any}>
-            <div className="diary-top"><Avatar rec={m.expand?.member} size={32} fallback="message" /><span className="diary-meta"><b className="diary-name">{m.expand?.member?.nickName || m.mood || '祝福'}</b><span className="diary-time">{fmtDT(m.created)}</span></span>{m.member === myId && <button type="button" className="icon-btn" aria-label="删除" onClick={() => edit('msg-del', m)}><Icon name="more" size={17} /></button>}</div>
+            <div className="diary-top"><Avatar rec={m.expand?.member} size={32} fallback="message" /><span className="diary-meta"><b className="diary-name">{m.expand?.member?.nickName || m.mood || '祝福'}</b><span className="diary-time">{timeAgo(m.created)}</span></span>{m.member === myId && <button type="button" className="icon-btn" aria-label="删除" onClick={() => edit('msg-del', m)}><Icon name="more" size={17} /></button>}</div>
             <p className="message-text">{m.text}</p>
           </Card>
         ))}
@@ -220,36 +217,42 @@ export function ToolsPage({ data, reload }: any) {
 export function AboutPage({ data, setModal, go, unlocked }: any) {
   const s = data.setting || {}
   const stats = homeStats(data, !!unlocked)
-  const done = (data.wishes || []).filter((w: any) => w.done).length
+  const startMeta = s.startDate ? `${dayStr(s.startDate).replace(/-/g, '.')} 至今` : '从今天开始'
   return (
     <>
-      <Card className="about-hero">
-        <Avatar rec={data.members?.find((m: any) => m.nickName === s.boyName)} size={46} fallback="leaf-heart" />
+      <div className="screen-head">
+        <p className="screen-sub">一座只属于两个人的小岛。</p>
+        <Button size="small" onClick={() => setModal('about')}><Icon name="write" size={14} /> 编辑</Button>
+      </div>
+      <div className="card about-hero">
+        <span className="about-mark" aria-hidden="true"><Icon name="leaf-heart" size={26} /></span>
         <div className="grow"><h2>{s.names || '我们'}</h2><p>{s.siteName || 'LoveSite'} · 两个人的自托管小站</p></div>
-        <span className="mood"><i className="mood-dot mood-love" />v{__APP_VERSION__.replace(/^v/, '')}</span>
-        <Button size="small" ghost onClick={() => setModal('about')}><Icon name="write" size={14} /> 编辑</Button>
-      </Card>
+        <span className="mood"><i className="mood-dot mood-love" />{APP_VER}</span>
+      </div>
+      <div className="section-head"><h2>小岛故事</h2><span className="meta">{startMeta}</span></div>
       <Card className="about-story">
         <p className="about-quote">“{s.quote || '慢慢过，好好记。'}”</p>
         <p>{s.story || '我们的故事从这里开始。在「更多 · 关于我们」里写下属于你们的篇章。'}</p>
-        <p className="mut">数据都放在自己的服务器上，没有广告，也没有别人。慢慢过，好好记。</p>
+        <p>数据都放在自己的服务器上，没有广告，也没有别人。慢慢过，好好记。</p>
       </Card>
+      <div className="section-head"><h2>一起留下的</h2><span className="meta">截至今天</span></div>
       <div className="about-stats">
-        <div className="rail-stat"><b>{stats.days}</b><small>在一起天数</small></div>
-        <div className="rail-stat"><b>{stats.diaries}</b><small>篇日常</small></div>
+        <div className="rail-stat"><b>{stats.days.toLocaleString('zh-CN')}</b><small>天在一起</small></div>
         <div className="rail-stat"><b>{stats.photos}</b><small>张照片</small></div>
-        <div className="rail-stat"><b>{done}/{stats.wishes.split('/')[1]}</b><small>约定完成</small></div>
+        <div className="rail-stat"><b>{stats.diaries}</b><small>篇日常</small></div>
+        <div className="rail-stat"><b>{stats.wishesDone}</b><small>个约定</small></div>
       </div>
-      <SectionHead title="在一起做的事" actions={<button className="text-btn" onClick={() => go('promise')}>全部 <Icon name="chevron" size={13} /></button>} />
-      <Card>
-        {(data.wishes || []).slice(0, 5).map((w: any) => <div className="li" key={w.id}><span className="dot"><Icon name={w.done ? 'check-circle' : 'list'} size={16} /></span><span className="grow">{w.text}</span>{w.done && <Tag>完成</Tag>}</div>)}
-        {!(data.wishes || []).length && <Empty>爱情清单还空着。</Empty>}
+      <div className="section-head"><h2>开源与许可</h2><span className="meta">MIT / ODbL</span></div>
+      <Card className="setting-group">
+        <div className="setting-row"><span className="row-icon"><Icon name="info" size={16} /></span><span className="grow"><b>React + Vite</b><small>前端框架</small></span><span className="row-value">MIT</span></div>
+        <div className="setting-row"><span className="row-icon"><Icon name="archive" size={16} /></span><span className="grow"><b>PocketBase</b><small>账号、数据与文件</small></span><span className="row-value">MIT</span></div>
+        <div className="setting-row"><span className="row-icon"><Icon name="map" size={16} /></span><span className="grow"><b>Leaflet + OpenStreetMap</b><small>地图底图</small></span><span className="row-value">BSD-2 / ODbL</span></div>
+        <div className="setting-row"><span className="row-icon"><Icon name="heart" size={16} /></span><span className="grow"><b>Motion / Phosphor Icons</b><small>动效与图标</small></span><span className="row-value">MIT</span></div>
       </Card>
-      <Card style={{ marginTop: 12 }}>
-        <SectionHead title="关于小站" />
-        <div className="result-btn" style={{ cursor: 'default' }}><span className="row-icon"><Icon name="info" size={15} /></span><span className="grow"><b>LoveSite · 自托管</b><small>PocketBase + React + Plan A</small></span></div>
-        <div className="result-btn" style={{ cursor: 'default' }}><span className="row-icon"><Icon name="archive" size={15} /></span><span className="grow"><b>数据与许可</b><small>MIT · 图片与文字都留在自己的服务器</small></span></div>
-      </Card>
+      <div className="about-actions">
+        <Button size="small" onClick={() => showToast(`已经是最新版本 ${APP_VER}`)}>检查更新</Button>
+        <Button size="small" onClick={() => go('more')}>去设置</Button>
+      </div>
     </>
   )
 }

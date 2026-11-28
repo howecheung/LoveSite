@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { pb, quiet } from '../core'
-import { daysSince, fmtDT, today } from '../shared'
+import { daysSince, timeAgo, today } from '../shared'
 import { lunarToday } from '../utils'
 import { Icon } from './PlanAIcon'
 import { Avatar, Card, Empty, SectionHead } from './ui'
@@ -11,13 +11,13 @@ import {
 } from './selectors'
 
 const QUICK_ACTIONS: Record<string, { t: string; s: string; ic: string; kind?: string; route?: string }> = {
-  write: { t: '写日常', s: '记录今天', ic: 'write', kind: 'diary' },
-  upload: { t: '传照片', s: '留住瞬间', ic: 'camera', kind: 'album' },
+  write: { t: '写日常', s: '记下今天的一刻', ic: 'write', kind: 'diary' },
+  upload: { t: '传照片', s: '把光留在相册里', ic: 'camera', kind: 'album' },
   wishes: { t: '记约定', s: '想一起做的事', ic: 'list', route: 'promise' },
-  games: { t: '小游戏', s: '双人同乐', ic: 'gamepad', route: 'games' },
+  games: { t: '小游戏', s: '两个人玩一局', ic: 'gamepad', route: 'games' },
   anniversary: { t: '纪念日', s: '重要的日子', ic: 'calendar', route: 'countdown' },
-  guestbook: { t: '留言板', s: '说点悄悄话', ic: 'message', route: 'message' },
-  tools: { t: '小工具', s: '吃什么·去哪玩', ic: 'tool', route: 'tools' },
+  guestbook: { t: '留言板', s: '每日一句', ic: 'message', route: 'message' },
+  tools: { t: '小工具', s: '吃什么 / 做什么', ic: 'tool', route: 'tools' },
   footprint: { t: '足迹', s: '照片里的地方', ic: 'map', route: 'footprint' },
 }
 
@@ -42,7 +42,7 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
 
   const todayCards = useMemo(() => {
     const byId: Record<string, any> = {
-      checkin: { t: '今日打卡', s: check.total ? `${check.count}/${check.total} 项` : '还没有计划', ic: 'check-circle', pct: check.pct, go: 'checkin' },
+      checkin: { t: '今日打卡', s: check.total ? `${check.count} / ${check.total} 已完成` : '还没有计划', ic: 'check-circle', pct: check.pct, go: 'checkin' },
       anniversary: { t: soon[0] ? soon[0].m.name : '下一个日子', s: soon[0] ? (soon[0].n === 0 ? '就是今天' : `还有 ${soon[0].n} 天`) : '还没有纪念日', ic: 'calendar', go: 'countdown' },
       photos: { t: '最近照片', s: `${photoCount(data)} 张 · ${(data.albums || []).length} 本相册`, ic: 'image', go: 'album' },
       guestbook: { t: '今日留言', s: `${(data.messages || []).length} 条`, ic: 'message', go: 'message' },
@@ -82,7 +82,7 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
   return (
     <div className="home-screen">
       <section className="hero">
-        <div className="hero-mark" aria-hidden="true"><Icon name="leaf-heart" size={170} /></div>
+        <div className="hero-mark" aria-hidden="true"><Icon name="heart-fill" size={170} /></div>
         <div className="hero-main">
           <p className="eyebrow">今天，是我们在一起的</p>
           <div className="dayline"><span className="daynum">{setting.startDate ? daysSince(setting.startDate) : '—'}</span><span className="dayunit">天</span></div>
@@ -90,16 +90,15 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
         </div>
         <div className="hero-side">
           <p className="quote">“{setting.quote || '爱是相伴，此心安处是吾乡'}”</p>
-          <p className="hero-note">小岛替我们收着。</p>
+          <p className="hero-note">慢慢过，好好记。<br />小岛替我们收着。</p>
         </div>
       </section>
 
-      <div className="home-today-head"><SectionHead title="今天" meta={`${today()}`} /></div>
       {todayCards.length ? (
         <div className="today-strip stagger">
           {todayCards.map((c: any, i: number) => (
             <button type="button" key={c.id} className={'mini-card' + (todayCards.length % 2 === 1 && i === 0 ? ' is-wide' : '')} onClick={() => go(c.go)}>
-              <span className="mini-top"><span className="mini-icon"><Icon name={c.ic} size={16} /></span><span className="grow"><b>{c.t}</b><small>{c.s}</small></span><Icon name="chevron" size={13} /></span>
+              <span className="mini-top"><span className="mini-icon"><Icon name={c.ic} size={16} /></span><span className="grow"><b>{c.t}</b><small>{c.s}</small></span></span>
               {typeof c.pct === 'number' && <span className="mini-bar"><i style={{ width: `${c.pct}%` }} /></span>}
             </button>
           ))}
@@ -123,7 +122,10 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
         </div>
       ) : <div className="quick-empty">还没有快捷入口，去「更多 → 小岛设计」打开。</div>}
 
-      <SectionHead title="今日待办" meta={todoPlans.length ? `${todoPlans.filter((p: any) => checkinRecordFor(data, me, p.id)).length}/${todoPlans.length}` : undefined} />
+      <div className="section-head">
+        <h2>今日待办</h2>
+        <button type="button" className="text-btn" onClick={() => go('checkin')}>全部 <Icon name="chevron" size={13} /></button>
+      </div>
       {todoPlans.length ? (
         <div className="home-todo">
           {todoPlans.map((p: any) => {
@@ -140,7 +142,7 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
       ) : <Empty>还没有待办，去「小岛设计」把打卡计划打开。</Empty>}
 
       {!!diaries.length && <>
-        <div className="section-head"><h2>最近的日常</h2><button type="button" className="text-btn" onClick={() => go('diary')}>更多 <Icon name="chevron" size={13} /></button></div>
+        <div className="section-head"><h2>最近的日常</h2><button type="button" className="text-btn" onClick={() => go('diary')}>全部 <Icon name="chevron" size={13} /></button></div>
         <div className="diary-grid stagger">
           {diaries.map((d: any, i: number) => {
             const cs = commentsFor(data, d.id)
@@ -148,7 +150,7 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
               <Card className="diary-card" key={d.id} style={{ '--i': i } as any}>
                 <div className="diary-top">
                   <Avatar rec={d.expand?.member} size={34} fallback="heart" />
-                  <span className="grow"><b className="diary-name">{d.expand?.member?.nickName || '旅人'}</b><span className="diary-time">{fmtDT(d.created)}</span></span>
+                  <span className="grow"><b className="diary-name">{d.expand?.member?.nickName || '旅人'}</b><span className="diary-time">{timeAgo(d.created)}</span></span>
                   <MoodChip mood={d.mood} />
                 </div>
                 <h2 className="diary-title">{d.title || '无题日常'}</h2>
@@ -157,7 +159,6 @@ export function Home({ data, me, unlocked, go, setModal, edit, openPhoto, reload
                 <div className="diary-foot">
                   <button type="button" className={'like-btn' + (pop === d.id ? ' is-liked' : '')} onClick={() => like(d)}><Icon name={pop === d.id ? 'heart-fill' : 'heart'} size={15} /><span>{d.likes || 0}</span></button>
                   <button type="button" className="text-btn" onClick={() => edit('comments', d)}><Icon name="message" size={14} /> {cs.length}</button>
-                  <button type="button" className="text-btn" onClick={() => go('diary')}>查看</button>
                 </div>
               </Card>
             )

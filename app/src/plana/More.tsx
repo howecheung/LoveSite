@@ -7,10 +7,11 @@ import { Avatar, Button, Card, Empty, Input, SectionHead } from './ui'
 export function MorePage({ data, me, go, setModal, theme, setTheme, mode, setMode, imgQ, setImgQ, onOut }: any) {
   const [rem, setRem] = useState(() => LS.get('ai-remind') === '1')
   const s = data.setting || {}
-  const row = (ic: string, t: string, v: string, act?: () => void) => (
+  const partner = String(s.names || '').split('&')[1]?.trim() || (data.members || []).find((m: any) => m.id !== me?.id)?.nickName || s.girlName || '对方'
+  const row = (ic: string, t: string, v: string, act?: () => void, sub?: string) => (
     <button type="button" className="setting-row" onClick={act}>
       <span className="row-icon"><Icon name={ic} size={17} /></span>
-      <span className="grow">{t}</span><span className="row-value">{v}</span><Icon name="chevron" size={14} />
+      <span className="grow"><b>{t}</b>{sub && <small>{sub}</small>}</span><span className="row-value">{v}</span><Icon name="chevron" size={14} />
     </button>
   )
   const askRemind = async () => {
@@ -64,39 +65,62 @@ export function MorePage({ data, me, go, setModal, theme, setTheme, mode, setMod
   }
   return (
     <>
+      <div className="screen-head">
+        <p className="screen-sub">账号、外观和数据，都在这里。</p>
+        <Button size="small" onClick={() => setModal('allFeatures')}><Icon name="grid" size={14} /> 全部功能</Button>
+      </div>
       <Card className="profile-card">
-        <Avatar rec={me} size={52} fallback="heart" />
-        <div className="profile-copy"><b>{me?.nickName || me?.username || '我'}</b><small>和小岛在一起第 {s.startDate ? daysSince(s.startDate) : 0} 天</small></div>
+        <Avatar rec={me} size={56} fallback="heart" />
+        <div className="profile-copy"><b>{me?.nickName || me?.username || '我'}</b><small>和{partner}在一起第 {s.startDate ? daysSince(s.startDate).toLocaleString('zh-CN') : 0} 天</small></div>
         <Button size="small" onClick={() => setModal('profile')}>编辑</Button>
       </Card>
 
       <p className="setting-label">外观</p>
-      <Card className="setting-group">
-        <div className="setting-row" style={{ cursor: 'default' }}><span className="row-icon"><Icon name="heart" size={17} /></span><span className="grow">配色主题</span><span className="chips"><button className={'chip' + (theme === 'island' ? ' is-active' : '')} onClick={() => setTheme('island')}>森绿</button><button className={'chip' + (theme === 'rose' ? ' is-active' : '')} onClick={() => setTheme('rose')}>玫瑰</button></span></div>
-        <div className="setting-row" style={{ cursor: 'default' }}><span className="row-icon"><Icon name={mode === 'dark' ? 'heart-fill' : 'heart'} size={17} /></span><span className="grow">外观模式</span><span className="chips"><button className={'chip' + (mode === 'light' ? ' is-active' : '')} onClick={() => setMode('light')}>浅色</button><button className={'chip' + (mode === 'dark' ? ' is-active' : '')} onClick={() => setMode('dark')}>深色</button><button className={'chip' + (mode === 'auto' ? ' is-active' : '')} onClick={() => setMode('auto')}>跟随</button></span></div>
-        {row('image', '图片质量', imgQ === 'hd' ? '高清' : '省流', () => setImgQ((x: string) => x === 'hd' ? 'lite' : 'hd'))}
+      <Card className="appearance">
+        <div className="appearance-row">
+          <div><b>配色主题</b><small>森绿 / 玫瑰奶油</small></div>
+          <div className="segmented" role="group" aria-label="配色主题">
+            <button type="button" className={'seg-btn' + (theme === 'island' ? ' is-active' : '')} aria-pressed={theme === 'island'} onClick={() => setTheme('island')}>森绿</button>
+            <button type="button" className={'seg-btn' + (theme === 'rose' ? ' is-active' : '')} aria-pressed={theme === 'rose'} onClick={() => setTheme('rose')}>玫瑰</button>
+          </div>
+        </div>
+        <div className="appearance-row">
+          <div><b>外观模式</b><small>跟随系统会自动切换</small></div>
+          <div className="segmented" role="group" aria-label="外观模式">
+            <button type="button" className={'seg-btn' + (mode === 'light' ? ' is-active' : '')} aria-pressed={mode === 'light'} onClick={() => setMode('light')}>浅色</button>
+            <button type="button" className={'seg-btn' + (mode === 'dark' ? ' is-active' : '')} aria-pressed={mode === 'dark'} onClick={() => setMode('dark')}>深色</button>
+            <button type="button" className={'seg-btn' + (mode === 'auto' ? ' is-active' : '')} aria-pressed={mode === 'auto'} onClick={() => setMode('auto')}>跟随系统</button>
+          </div>
+        </div>
+        <div className="appearance-row">
+          <div><b>图片质量</b><small>高清更清晰，省流加载更快</small></div>
+          <div className="segmented" role="group" aria-label="图片质量">
+            <button type="button" className={'seg-btn' + (imgQ === 'hd' ? ' is-active' : '')} aria-pressed={imgQ === 'hd'} onClick={() => setImgQ('hd')}>高清</button>
+            <button type="button" className={'seg-btn' + (imgQ === 'lite' ? ' is-active' : '')} aria-pressed={imgQ === 'lite'} onClick={() => setImgQ('lite')}>省流</button>
+          </div>
+        </div>
       </Card>
 
       <p className="setting-label">我们</p>
       <Card className="setting-group">
-        {row('write', '我的资料', me?.nickName || '', () => setModal('profile'))}
-        {row('info', '关于我们', s.names || '未设置', () => setModal('about'))}
-        {row('settings', '小岛设计', '首页卡片 · 功能入口', () => go('design'))}
+        {row('write', '我的资料', me?.nickName || '', () => setModal('profile'), '头像、昵称和密令')}
+        {row('info', '关于我们', s.names || '未设置', () => go('about'), '两个人的名字和故事')}
+        {row('settings', '小岛设计', '自定义', () => go('design'), '首页概览、快捷开始与待办')}
       </Card>
 
-      <p className="setting-label">功能</p>
+      <p className="setting-label">小岛设置</p>
       <Card className="setting-group">
-        {row('write', '站点名称', s.siteName || 'LoveSite', () => setModal('sitename'))}
-        {row('lock', '私密口令', s.lockOn ? '已启用' : '未启用', () => setModal('lockSet'))}
-        {row('bell', '每日提醒', rem ? '已开启' : '未开启', askRemind)}
+        {row('write', '站点名称', s.siteName || 'LoveSite', () => setModal('sitename'), '小岛在浏览器里的名字')}
+        {row('lock', '私密口令', s.lockOn ? '已启用' : '未启用', () => setModal('lockSet'), '给私密日常加一层门')}
+        {row('bell', '每日提醒', rem ? '已开启' : '未开启', askRemind, '纪念日、打卡和对方的更新')}
       </Card>
 
       <p className="setting-label">数据</p>
       <Card className="setting-group">
-        {row('archive', '数据备份', '完整备份 · WebDAV', () => go('backup'))}
-        {row('download', '导出数据', 'JSON · 不含图片与锁配置', exportAll)}
-        {row('archive', '导入数据', '从 JSON 恢复记录', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json'; i.onchange = () => { const f = i.files?.[0]; if (f) importAll(f) }; i.click() })}
-        {row('settings', '刷新数据', '', () => location.reload())}
+        {row('archive', '数据备份', '完整备份 · WebDAV', () => go('backup'), '完整备份和 WebDAV 异地备份')}
+        {row('download', '导出数据', 'JSON', exportAll, 'JSON 记录，不含图片文件')}
+        {row('archive', '导入数据', '从 JSON 恢复', () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json'; i.onchange = () => { const f = i.files?.[0]; if (f) importAll(f) }; i.click() }, '用之前的 JSON 恢复记录')}
+        {row('settings', '刷新数据', '', () => location.reload(), '重新从服务器拉取最新内容')}
       </Card>
 
       <Card style={{ textAlign: 'center', marginTop: 14 }}>

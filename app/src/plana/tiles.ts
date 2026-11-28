@@ -14,12 +14,26 @@ export const TILES = [
 export function resolveTiles(stored: any): any[] {
   const base: Record<string, any> = {}
   TILES.forEach((t) => { base[t.k] = t })
-  if (!Array.isArray(stored) || !stored.length) return TILES.map((t) => ({ ...t }))
+  const defaults = () => TILES.map((t) => ({ ...t }))
+  if (!Array.isArray(stored) || !stored.length) return defaults()
   const http = (u: any) => typeof u === 'string' && /^https?:\/\//i.test(u)
-  return stored.filter((e: any) => e && e.k).map((e: any) => {
-    const b = base[e.k]
+  // 旧版的入口键名（wishes）和已下线功能（bill/wardrobe/period）。
+  const legacy = new Set(['wishes', 'bill', 'wardrobe', 'period'])
+  let sawLegacy = false
+  const seen = new Set<string>()
+  const out = stored.filter((e: any) => e && e.k).map((e: any) => {
+    if (legacy.has(e.k)) sawLegacy = true
+    const key = e.k === 'wishes' ? 'promise' : e.k
+    if (seen.has(key)) return null
+    seen.add(key)
+    const b = base[key]
     if (b) return { ...b, ...(e.ic ? { ic: e.ic } : {}), ...(e.t ? { t: e.t } : {}), ...(e.s !== undefined && e.s !== '' ? { s: e.s } : {}), ...(http(e.url) ? { url: e.url } : {}) }
     if (!(e.t || e.ic)) return null
-    return { ...e, url: http(e.url) ? e.url : undefined }
-  }).filter(Boolean)
+    return { ...e, k: key, url: http(e.url) ? e.url : undefined }
+  }).filter(Boolean) as any[]
+  // 旧配置可能因为迁移只剩少数入口；补齐默认项，避免「全部功能」里页面消失。
+  if (sawLegacy) {
+    for (const t of TILES) if (!seen.has(t.k)) out.push({ ...t })
+  }
+  return out.length ? out : defaults()
 }

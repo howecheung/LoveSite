@@ -223,7 +223,7 @@ function Site({ onOut }: any) {
         <main className="main">
           <TopBar title={homeTitle} kicker={kicker} canBack={canBack} onBack={back}
             onSearch={() => setModal('search')} onFootprint={() => go('footprint')} onNotices={() => setModal('notice')}
-            noticeN={noticeN} night={night} onNight={() => setMode(night ? 'light' : 'dark')} />
+            noticeN={noticeN} />
           <div className="content">
             <div className={'content-scroll' + (route === 'footprint' ? ' footprint-scroll' : '')} ref={scrollRef}>
               <div className="content-inner">
@@ -237,7 +237,7 @@ function Site({ onOut }: any) {
             </div>
           </div>
         </main>
-        <Rail route={route} data={data} me={me} unlocked={unlocked} go={go} onProfile={() => setModal('profile')} />
+        <Rail route={route} data={data} me={me} unlocked={unlocked} go={go} onProfile={() => setModal('profile')} openModal={setModal} />
       </div>
       <TabBar route={route} go={go} onCompose={() => setModal('diary')} />
       {modal && <ModalHost kind={modal} rec={rec} data={data} me={me} unlocked={unlocked} close={closeModal} reload={load} go={go} setUnlocked={setUnlocked} mode={mode} setMode={setMode} />}

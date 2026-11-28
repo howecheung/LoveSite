@@ -73,6 +73,8 @@ export const homeStats = (data: any, unlocked: boolean) => {
     diaries: diaries.length,
     photos: photoCount(data),
     wishes: `${doneWishes}/${(data?.wishes || []).length}`,
+    wishesDone: doneWishes,
+    wishesTotal: (data?.wishes || []).length,
     messages: (data?.messages || []).length,
     albums: (data?.albums || []).length,
   }

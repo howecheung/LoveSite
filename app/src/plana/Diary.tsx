@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { pb, quiet } from '../core'
-import { fmtDT, MOOD_CN } from '../shared'
+import { fmtDT, MOOD_CN, timeAgo } from '../shared'
 import { Icon } from './PlanAIcon'
 import { Avatar, Button, Card, Empty } from './ui'
 import { commentsFor, isPrivateLocked } from './selectors'
@@ -37,7 +37,6 @@ export function DiaryPage({ data, reload, unlocked, edit, setModal, openPhoto }:
             {f.mood && <i className={'mood-dot mood-' + f.mood} />}{f.t}
           </button>
         ))}
-        <span className="mut" style={{ marginLeft: 'auto', alignSelf: 'center' }}>共 {all.length} 篇</span>
       </div>
       <div className="diary-list stagger" style={{ marginTop: 12 }}>
         {list.map((d: any, i: number) => {
@@ -56,7 +55,7 @@ export function DiaryPage({ data, reload, unlocked, edit, setModal, openPhoto }:
             <Card className="diary-card" key={d.id} style={{ '--i': i } as any}>
               <div className="diary-top">
                 <Avatar rec={d.expand?.member} size={34} fallback="heart" />
-                <span className="diary-meta"><b className="diary-name">{d.expand?.member?.nickName || '旅人'}</b><span className="diary-time">{fmtDT(d.created)}</span></span>
+                <span className="diary-meta"><b className="diary-name">{d.expand?.member?.nickName || '旅人'}</b><span className="diary-time">{timeAgo(d.created)}</span></span>
                 <span className={'mood mood-' + (d.mood || 'calm')}><i className="mood-dot" />{MOOD_CN[d.mood] || '记录'}</span>
                 {d.private && !lockOn && <span className="pill"><Icon name="lock" size={12} /> 私密</span>}
                 <button type="button" className="icon-btn" aria-label="编辑或删除" onClick={() => edit('diary-edit', d)}><Icon name="more" size={18} /></button>
